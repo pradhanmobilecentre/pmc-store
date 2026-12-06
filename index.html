@@ -45,6 +45,7 @@ a{color:inherit}
 .deal h2{margin:0;font-size:22px;line-height:1.25}.deal .pr b{font-size:30px}.deal .dleft{color:#b45309;font-weight:700}
 .deal .act{flex-direction:row;max-width:360px}
 .cbl{background:#f5f0ff;color:#6d28d9;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13.5px}.cbl.hint2{background:#fff7e6;color:#92400e}
+.btn.dis{opacity:.5;cursor:not-allowed}.hint3{font-size:12.5px;color:#b45309;text-align:center}
 .btn.pay{background:#4f46e5;border-color:#4f46e5;color:#fff}
 .pbox{position:relative;z-index:41;background:#fff;border-radius:18px;width:min(380px,100%);padding:20px;text-align:center;display:flex;flex-direction:column;gap:10px}
 .pbox svg{width:230px;height:230px;margin:0 auto;display:block}.pbox .amt{font-size:28px;font-weight:900}.pbox .vpa{color:var(--muted);font-size:13px;word-break:break-all}
@@ -200,7 +201,8 @@ a{color:inherit}
   <div class="df"><div class="cp" id="cpBox" hidden><input id="cpIn" placeholder="Coupon code" maxlength="20" autocomplete="off"><button class="btn" type="button" id="cpBtn">Apply</button></div>
     <div class="tot"><span>Total</span><b id="cartTot">₹0</b></div>
     <button class="btn pay" type="button" id="cartPay" hidden>Pay by UPI (QR)</button>
-    <button class="btn buy" type="button" id="cartOrder">Order on WhatsApp</button>
+    <a class="btn buy" id="cartOrder" href="#" target="_blank" rel="noopener">Order on WhatsApp</a>
+    <div class="hint3" id="cartNoWa" hidden>Ordering is not ready yet - please call or WhatsApp the shop.</div>
     <button class="btn" type="button" id="cartClear">Empty cart</button></div></aside>
 <div class="modal" id="modal"><div class="shade on" data-close style="position:absolute"></div><div class="mbox" id="mbox"></div></div>
 <div class="modal" id="paym"><div class="shade on" data-pclose style="position:absolute"></div><div class="pbox" id="pbox"></div></div>
@@ -1741,8 +1743,12 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
     $('cartTot').textContent = money(tot);
     $('cartPay').hidden = !(UPI && items.length && tot > 0);
     $('cpBox').hidden = !(OF && OF.needCode && ofState() === 'live' && !COUPON);
-    $('cartOrder').disabled = !items.length || !D.phone;
-    $('cartOrder').style.opacity = $('cartOrder').disabled ? '.5' : '1';
+    
+    var co = $('cartOrder'), can = items.length && D.phone;
+    co.href = can ? waLink(buyText(items)) : '#';
+    co.classList.toggle('dis', !can);
+    co.setAttribute('aria-disabled', can ? 'false' : 'true');
+    $('cartNoWa').hidden = !(items.length && !D.phone);
   }
   function toggleCart(code) {
     var i = CART.indexOf(code);
@@ -1864,10 +1870,7 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
     if (!e.target.closest('[data-coupon]')) return;
     var v = prompt('Coupon code'); if (v) applyCoupon(v);
   });
-  $('cartOrder').addEventListener('click', function () {
-    var items = CART.map(byCode).filter(Boolean); if (!items.length || !D.phone) return;
-    window.open(waLink(buyText(items)), '_blank', 'noopener');
-  });
+  $('cartOrder').addEventListener('click', function (e) { if (this.classList.contains('dis')) { e.preventDefault(); toast(CART.length ? 'WhatsApp number of the shop is not set' : 'Your cart is empty'); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
   window.addEventListener('hashchange', function () { if (!location.hash) { if ($('modal').classList.contains('on')) closeAll(); } else openFromHash(); });
   load();
