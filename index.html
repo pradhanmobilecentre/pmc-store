@@ -71,6 +71,9 @@ a{color:inherit}
 .clear{margin-top:14px;width:100%;border:1px dashed #c9cce0;background:#fff;border-radius:10px;padding:8px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .bar .cnt{color:var(--muted);font-size:14px}
+.sharebtn{border:0;border-radius:999px;padding:7px 14px;font-weight:600;font-size:13px;font-family:inherit;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,#25d366,#128c7e)}
+.sharebtn:hover{filter:brightness(1.08)}
 .bar select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
 .fbtn{display:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font-weight:700}
 .chips{display:none;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
@@ -177,7 +180,8 @@ a{color:inherit}
     <div class="deal" id="deal" hidden></div>
     <div class="chips" id="chips"></div>
     <div class="bar">
-      <span class="cnt" id="cnt">Loading…</span>
+      <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="cnt" id="cnt">Loading…</span>
+        <button class="sharebtn" id="shareRes" type="button" hidden>Send these designs</button></span>
       <span style="display:flex;gap:8px;align-items:center">
         <button class="fbtn" id="fbtn" type="button">⚙ Filters</button>
         <select id="sort" aria-label="Sort by">
@@ -201,7 +205,7 @@ a{color:inherit}
   <div class="df"><div class="cp" id="cpBox" hidden><input id="cpIn" placeholder="Coupon code" maxlength="20" autocomplete="off"><button class="btn" type="button" id="cpBtn">Apply</button></div>
     <div class="tot"><span>Total</span><b id="cartTot">₹0</b></div>
     <button class="btn pay" type="button" id="cartPay" hidden>Pay by UPI (QR)</button>
-    <a class="btn buy" id="cartOrder" href="#" target="_blank" rel="noopener">Order on WhatsApp</a>
+    <a class="btn buy" id="cartOrder" href="#" target="pmc_wa">Order on WhatsApp</a>
     <div class="hint3" id="cartNoWa" hidden>Ordering is not ready yet - please call or WhatsApp the shop.</div>
     <button class="btn" type="button" id="cartClear">Empty cart</button></div></aside>
 <div class="modal" id="modal"><div class="shade on" data-close style="position:absolute"></div><div class="mbox" id="mbox"></div></div>
@@ -1545,7 +1549,9 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
   function top(it) { return parts(it)[0] || 'Other'; }
   function sub(it) { return parts(it)[1] || ''; }
   function typ(it) { return parts(it).slice(2).join(' › '); }
-  function codeNum(it) { return parseInt(String(it.code || '').replace(/\D/g, ''), 10) || 0; }
+  
+  function codeLine(it) { return it.nocode ? esc(it.size || '') : 'Code ' + esc(it.code) + (it.size ? ' · ' + esc(it.size) : ''); }
+  function codeNum(it) { if (it.nocode) return 0; var m = /\d+/.exec(String(it.code || '')); return m ? parseInt(m[0], 10) : 0; }
    
   function pic(u, w) {
     u = String(u || '').trim();
@@ -1560,6 +1566,7 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
   function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(function () { e.classList.remove('on'); }, 2200); }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function byCode(c) { for (var i = 0; i < D.items.length; i++) if (D.items[i].code === c) return D.items[i]; return null; }
+  
   function waLink(text) {
     var p = String(D.phone || '').replace(/\D/g, '');
     if (p.length === 10) p = '91' + p;
@@ -1581,6 +1588,7 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
       $('foot').textContent = D.items.length + ' designs · ' + D.shop + (D.phone ? ' · WhatsApp ' + D.phone : '');
       CART = (function () { try { return JSON.parse(store('pmcCart') || '[]').filter(function (c) { return byCode(c); }); } catch (e) { return []; } })();
       var saved = store('pmcCoupon');
+      readParams();
       (saved ? tryCoupon(saved) : Promise.resolve()).then(function () { drawOffer(); render(); drawCart(); openFromHash(); });
       setInterval(function () { var before = ofState(), cb = comboLive(), dl = DEAL && dealOn(byCode(DEAL.code)); drawOffer(); if (ofState() !== before || comboLive() !== cb || (DEAL && dealOn(byCode(DEAL.code))) !== dl) { render(); drawCart(); } else drawDeal(); }, 30000);
     }).catch(function () {
@@ -1672,10 +1680,10 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
       (off ? '<span class="off">' + off + '% OFF</span>' : '') + (topIdx(it) >= 0 ? '<span class="tag tp">🔝 TOP</span>' : ofr ? '<span class="tag of">OFFER</span>' : isNew(it) ? '<span class="tag">NEW</span>' : it.promo ? '<span class="tag">HOT</span>' : '') + '</button>' +
       '<div class="body"><div class="cat">' + esc(ps[ps.length - 1] || 'Other') + '</div>' +
       '<button type="button" class="ttl" data-open="' + esc(it.code) + '" title="' + esc(it.title) + '">' + esc(it.title) + '</button>' +
-      '<div class="meta">Code ' + esc(it.code) + (it.size ? ' · ' + esc(it.size) : '') + '</div>' +
+      '<div class="meta">' + codeLine(it) + '</div>' +
       '<div class="pr">' + (p != null ? '<b>' + money(p) + '</b>' : '<b style="font-size:14px;color:var(--muted)">Ask price</b>') + (m && p != null && m > p ? '<s>' + money(m) + '</s>' : '') + '</div>' +
       '<div class="act"><button type="button" class="btn add' + (inCart ? ' in' : '') + '" data-add="' + esc(it.code) + '">' + (inCart ? '✓ In cart' : '+ Add') + '</button>' +
-      (D.phone ? '<a class="btn buy" target="_blank" rel="noopener" href="' + esc(waLink(buyText([it]))) + '">Buy</a>' : '') + '</div></div></article>';
+      (D.phone ? '<a class="btn buy" target="pmc_wa" href="' + esc(waLink(buyText([it]))) + '">Buy</a>' : '') + '</div></div></article>';
   }
 
   function drawDeal() {
@@ -1683,11 +1691,11 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
     if (!it || !dealOn(it) || F.cat || F.q || F.min || F.max) { box.hidden = true; return; }
     var ms = ofT(DEAL.to) - (Date.now() + OFF_MS), h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4), img = pic((it.images || [])[0], 900), w = was(it);
     box.innerHTML = '<button type="button" class="dimg" data-open="' + esc(it.code) + '">' + (img ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(img) + '" onerror="this.remove()">' : '<span class="ph">PSD</span>') + '</button>' +
-      '<div class="dinfo"><span class="dtag">⭐ ' + esc(DEAL.title || "Today's deal") + '</span><h2>' + esc(it.title) + '</h2><div class="meta">Code ' + esc(it.code) + (it.size ? ' · ' + esc(it.size) : '') + '</div>' +
+      '<div class="dinfo"><span class="dtag">⭐ ' + esc(DEAL.title || "Today's deal") + '</span><h2>' + esc(it.title) + '</h2><div class="meta">' + codeLine(it) + '</div>' +
       '<div class="pr"><b>' + money(price(it)) + '</b>' + (w ? '<s>' + money(w) + '</s><span class="off" style="position:static">' + offPct(it) + '% OFF</span>' : '') + '</div>' +
       '<div class="dleft">⏰ Ends in ' + h + 'h ' + m + 'm</div>' +
       '<div class="act"><button type="button" class="btn add' + (CART.indexOf(it.code) >= 0 ? ' in' : '') + '" data-add="' + esc(it.code) + '">' + (CART.indexOf(it.code) >= 0 ? '✓ In cart' : '+ Add') + '</button>' +
-      (D.phone ? '<a class="btn buy" target="_blank" rel="noopener" href="' + esc(waLink(buyText([it]))) + '">Buy now</a>' : '') + '</div></div>';
+      (D.phone ? '<a class="btn buy" target="pmc_wa" href="' + esc(waLink(buyText([it]))) + '">Buy now</a>' : '') + '</div></div>';
     box.hidden = false;
   }
   function drawCombo() {
@@ -1709,12 +1717,49 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
       return (nTop && i === 0 ? '<div class="tophd">' + esc(TOP.title || '🔥 Top picks') + '</div>' : '') + (nTop && i === nTop ? '<div class="tophd">All designs <small>' + (l.length - nTop) + '</small></div>' : '') + cardHtml(it);
     }).join('') : '<div class="empty" style="grid-column:1/-1">No design matches. Try another word or clear the filters.</div>';
     $('more').hidden = l.length <= shown;
+    $('shareRes').hidden = !filtering();
+    syncUrl();
+  }
+
+  
+  
+  var PKEYS = ['q', 'cat', 'sub', 'type', 'min', 'max', 'sort'];
+  function filtering() { return !!(F.q.trim() || F.cat || F.sub || F.type || F.min || F.max); }
+  function paramStr() {
+    var u = new URLSearchParams();
+    PKEYS.forEach(function (k) { var v = String(F[k] || '').trim(); if (v && !(k === 'sort' && v === 'feat')) u.set(k, v); });
+    var s = u.toString();
+    return s ? '?' + s : '';
+  }
+  function syncUrl() {
+    try { var want = location.pathname + paramStr() + location.hash; if (want !== location.pathname + location.search + location.hash) history.replaceState(null, '', want); } catch (e) {}
+  }
+  function readParams() {
+    try {
+      var u = new URLSearchParams(location.search);
+      PKEYS.forEach(function (k) { var v = u.get(k); if (v != null) F[k] = String(v).slice(0, 80); });
+      if (F.sort && !$('sort').querySelector('option[value="' + F.sort + '"]')) F.sort = 'feat';
+      $('sort').value = F.sort;
+      $('q').value = F.q;
+    } catch (e) {}
+  }
+  function shareResults() {
+    var n = filtered().length;
+    var url = location.origin + location.pathname + paramStr();
+    var what = F.q.trim() ? '"' + F.q.trim() + '"' : (F.type || F.sub || F.cat || 'selected');
+    var text = D.shop + ' - ' + what + ' designs (' + n + '):\n' + url;
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast('Link copied ✓'); }, function () {});
+    if (navigator.share && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) {
+      navigator.share({ title: D.shop, text: text.split('\n')[0], url: url }).catch(function () {});
+      return;
+    }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), 'pmc_wa');
   }
 
   
   function buyText(list) {
     var lines = ['Hello ' + D.shop + ', I want ' + (list.length === 1 ? 'this design' : 'these designs') + ':'], tot = 0;
-    list.forEach(function (it, i) { var p = price(it); if (p != null) tot += p; lines.push((i + 1) + '. ' + it.code + ' - ' + it.title + (p != null ? ' - ' + money(p) : '')); });
+    list.forEach(function (it, i) { var p = price(it); if (p != null) tot += p; lines.push((i + 1) + '. ' + (it.nocode ? it.title + ' (Ref ' + it.code + ')' : it.code + ' - ' + it.title) + (p != null ? ' - ' + money(p) : '')); });
     var cb = list.length > 1 ? comboCalc(list) : { sets: 0, save: 0 };
     if (cb.sets) { lines.push('Combo (' + COMBO.n + ' for ' + money(COMBO.price) + ') x' + cb.sets + ': -' + money(cb.save)); tot -= cb.save; }
     if (list.length > 1) lines.push('Total: ' + money(tot));
@@ -1734,7 +1779,7 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
       var p = price(it); if (p != null) tot += p;
       var img = pic((it.images || [])[0], 200);
       return '<div class="ci"><div class="im">' + (img ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(img) + '" onerror="this.remove()">' : '') + '</div>' +
-        '<div class="t"><b>' + esc(it.title) + '</b><span>Code ' + esc(it.code) + (p != null ? ' · ' + money(p) : '') + '</span></div>' +
+        '<div class="t"><b>' + esc(it.title) + '</b><span>' + [it.nocode ? esc(it.size || '') : 'Code ' + esc(it.code), p != null ? money(p) : ''].filter(Boolean).join(' · ') + '</span></div>' +
         '<button type="button" class="rm" data-rm="' + esc(it.code) + '">Remove</button></div>';
     }).join('') : '<div class="empty" style="border:0">Your cart is empty.<br>Tap “+ Add” on a design.</div>';
     var cb = comboCalc(items);
@@ -1769,10 +1814,10 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
       (imgs.length > 1 ? '<div class="thumbs">' + imgs.map(function (u, i) { return '<button type="button" data-img="' + i + '" class="' + (i === MI ? 'on' : '') + '"><img alt="" referrerpolicy="no-referrer" src="' + esc(pic(it.images[i], 200)) + '"></button>'; }).join('') + '</div>' : '') + '</div>' +
       '<div class="info"><div class="cat">' + esc(parts(it).join(' › ')) + '</div><h2>' + esc(it.title) + '</h2>' +
       '<div class="pr">' + (p != null ? '<b>' + money(p) + '</b>' : '<b style="font-size:16px">Ask price</b>') + (m && p != null && m > p ? '<s>' + money(m) + '</s><span class="off" style="position:static">' + off + '% OFF</span>' : '') + '</div>' +
-      '<div class="kv"><span>Code</span><b>' + esc(it.code) + '</b>' + (it.size ? '<span>Size</span><b>' + esc(it.size) + '</b>' : '') + '<span>File</span><b>PSD (editable)</b></div>' +
+      '<div class="kv">' + (it.nocode ? '' : '<span>Code</span><b>' + esc(it.code) + '</b>') + (it.size ? '<span>Size</span><b>' + esc(it.size) + '</b>' : '') + '<span>File</span><b>PSD (editable)</b></div>' +
       (it.desc ? '<div class="d">' + esc(it.desc) + '</div>' : '') +
       '<div class="act" style="flex-direction:column"><button type="button" class="btn add' + (inCart ? ' in' : '') + '" data-add="' + esc(it.code) + '">' + (inCart ? '✓ In cart (tap to remove)' : '+ Add to cart') + '</button>' +
-      (D.phone ? '<a class="btn buy" target="_blank" rel="noopener" href="' + esc(waLink(buyText([it]))) + '">Buy now on WhatsApp</a>' : '') +
+      (D.phone ? '<a class="btn buy" target="pmc_wa" href="' + esc(waLink(buyText([it]))) + '">Buy now on WhatsApp</a>' : '') +
       (UPI && price(it) > 0 ? '<button type="button" class="btn pay" data-pay="' + esc(it.code) + '">Pay ' + money(price(it)) + ' by UPI</button>' : '') +
       '<button type="button" class="btn" data-share="' + esc(it.code) + '">🔗 Share this design</button></div></div>';
     $('modal').classList.add('on');
@@ -1822,6 +1867,7 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
     }
   });
   var qT;
+  $('shareRes').addEventListener('click', shareResults);
   $('q').addEventListener('input', function () { clearTimeout(qT); var v = this.value; qT = setTimeout(function () { F.q = v; shown = PAGE; render(); }, 150); });
   $('more').addEventListener('click', function () { shown += PAGE; render(); });
   $('cartBtn').addEventListener('click', function () { openDrawer('cart'); });
@@ -1849,7 +1895,7 @@ return function(text){var q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(te
       '<div class="vpa">' + esc(UPI.pn || D.shop) + '<br>' + esc(UPI.pa) + '</div>' +
       (phone ? '<a class="btn pay" href="' + esc(link) + '">Open UPI app (GPay / PhonePe / Paytm)</a>' : '') +
       '<div class="steps">1. Scan the QR with any UPI app' + (phone ? ' (or tap the button)' : '') + ' and pay ' + money(amt) + '.<br>2. Take a screenshot of the payment.<br>3. Tap below and send the screenshot on WhatsApp.</div>' +
-      (D.phone ? '<a class="btn buy" target="_blank" rel="noopener" href="' + esc(waLink(msg)) + '">Send payment screenshot on WhatsApp</a>' : '');
+      (D.phone ? '<a class="btn buy" target="pmc_wa" href="' + esc(waLink(msg)) + '">Send payment screenshot on WhatsApp</a>' : '');
     $('paym').classList.add('on');
   }
   $('cartPay').addEventListener('click', function () { payOpen(CART.map(byCode).filter(Boolean)); });
